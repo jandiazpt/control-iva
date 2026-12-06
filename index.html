@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f6f3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111312" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="IVA">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<title>Control IVA</title>
+<style>
+  :root {
+    --bg: #f6f6f3; --surface: #ffffff; --line: #e6e6e1; --text: #161816; --muted: #6d716c; --faint: #9a9d98;
+    --accent: #1f5f4a; --accent-soft: #e6efea;
+    --in: #1f5f4a; --out: #b0582f; --warn: #a77a12; --warn-soft: #fbf3df;
+    --radius: 14px;
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme=light]) {
+      --bg: #111312; --surface: #1a1d1b; --line: #2a2e2b; --text: #eceeeb; --muted: #9ca19b; --faint: #6c716b;
+      --accent: #7cc4a6; --accent-soft: #1d2b25; --in: #7cc4a6; --out: #e59a74; --warn: #e3b84f; --warn-soft: #2b2617;
+    }
+  }
+  :root[data-theme=dark] {
+      --bg: #111312; --surface: #1a1d1b; --line: #2a2e2b; --text: #eceeeb; --muted: #9ca19b; --faint: #6c716b;
+      --accent: #7cc4a6; --accent-soft: #1d2b25; --in: #7cc4a6; --out: #e59a74; --warn: #e3b84f; --warn-soft: #2b2617;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { background: var(--bg); color: var(--text); font: 15px/1.45 var(--font); -webkit-font-smoothing: antialiased;
+         padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 28px 20px 64px; }
+  .num { font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+
+  header { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; }
+  .brand small { display: block; color: var(--muted); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 4px; }
+  .brand h1 { font-size: 26px; font-weight: 650; letter-spacing: -0.02em; }
+  .updated { color: var(--faint); font-size: 12px; }
+
+  .chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; margin-bottom: 18px; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip { flex: none; border: 1px solid var(--line); background: var(--surface); color: var(--muted); border-radius: 999px;
+          padding: 7px 14px; font: 500 13px var(--font); cursor: pointer; transition: all .15s; }
+  .chip.on { background: var(--text); border-color: var(--text); color: var(--bg); }
+
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+  .hero { padding: 24px; display: grid; grid-template-columns: 1.2fr 1fr; gap: 28px; align-items: center; margin-bottom: 12px; }
+  .label { color: var(--muted); font-size: 12px; font-weight: 550; letter-spacing: .06em; text-transform: uppercase; }
+  .big { font-size: 44px; font-weight: 650; letter-spacing: -0.035em; line-height: 1.05; margin: 8px 0 8px; }
+  .status { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 550; padding: 5px 11px; border-radius: 999px; }
+  .status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .s-pay { color: var(--out); background: color-mix(in srgb, var(--out) 12%, transparent); }
+  .s-comp { color: var(--in); background: var(--accent-soft); }
+  .s-zero { color: var(--muted); background: color-mix(in srgb, var(--muted) 12%, transparent); }
+  .hint { color: var(--muted); font-size: 13.5px; margin-top: 14px; max-width: 44ch; }
+  .hint b { color: var(--text); font-weight: 600; }
+
+  .balance { display: grid; gap: 14px; }
+  .bar-row .top { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px; }
+  .bar-row .top span:first-child { color: var(--muted); }
+  .bar-row .top span:last-child { font-weight: 600; }
+  .track { height: 10px; border-radius: 6px; background: color-mix(in srgb, var(--line) 70%, transparent); overflow: hidden; }
+  .fill { height: 100%; border-radius: 6px; transition: width .5s cubic-bezier(.2,.8,.2,1); }
+  .deadline { font-size: 12.5px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 12px; display: flex; justify-content: space-between; }
+
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 28px; }
+  .stat { padding: 16px 18px; }
+  .stat .v { font-size: 22px; font-weight: 620; letter-spacing: -0.02em; margin-top: 6px; }
+  .stat .s { color: var(--faint); font-size: 12.5px; margin-top: 2px; }
+
+  .alert { background: var(--warn-soft); color: var(--warn); border-radius: 10px; padding: 10px 14px; font-size: 13px; margin-bottom: 12px; }
+
+  .section-head { display: flex; justify-content: space-between; align-items: center; margin: 0 2px 10px; gap: 12px; }
+  h2 { font-size: 15px; font-weight: 620; }
+  .tabs { display: inline-flex; background: color-mix(in srgb, var(--line) 60%, transparent); border-radius: 10px; padding: 3px; }
+  .tab { border: 0; background: transparent; color: var(--muted); font: 550 13px var(--font); padding: 6px 12px; border-radius: 8px; cursor: pointer; }
+  .tab.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+
+  .list { overflow: hidden; margin-bottom: 28px; }
+  .row { display: grid; grid-template-columns: 74px 1fr 110px 96px 104px; gap: 12px; align-items: center; padding: 13px 18px; border-top: 1px solid var(--line); font-size: 14px; }
+  .row:first-child { border-top: 0; }
+  .row.head { color: var(--faint); font-size: 11.5px; font-weight: 550; letter-spacing: .05em; text-transform: uppercase; padding-top: 11px; padding-bottom: 9px; }
+  .row .r { text-align: right; }
+  .who { font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .meta { color: var(--faint); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .date { color: var(--muted); font-size: 13px; }
+  .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 8px; vertical-align: middle; }
+  .flag { color: var(--warn); font-size: 11.5px; font-weight: 600; margin-left: 6px; }
+  .empty { padding: 28px 18px; text-align: center; color: var(--faint); font-size: 14px; }
+  .totals { background: color-mix(in srgb, var(--line) 30%, transparent); font-weight: 600; }
+
+  .year .row { grid-template-columns: 1fr 120px 120px 120px; }
+  .year .row.cur { background: var(--accent-soft); }
+
+  footer { color: var(--faint); font-size: 12px; text-align: center; margin-top: 8px; line-height: 1.6; }
+
+  @media (max-width: 760px) {
+    .wrap { padding: 18px 14px 48px; }
+    .brand h1 { font-size: 22px; }
+    .hero { grid-template-columns: 1fr; gap: 22px; padding: 20px; }
+    .big { font-size: 38px; }
+    .grid3 { grid-template-columns: 1fr 1fr; gap: 10px; }
+    .grid3 .stat:last-child { grid-column: span 2; }
+    .row { grid-template-columns: 1fr auto; grid-template-areas: "who total" "meta iva"; gap: 2px 12px; padding: 12px 16px; }
+    .row.head { display: none; }
+    .row .c-date { display: none; }
+    .row .c-who { grid-area: who; min-width: 0; }
+    .row .c-base { display: none; }
+    .row .c-iva { grid-area: iva; color: var(--muted); font-size: 12.5px; }
+    .row .c-total { grid-area: total; font-weight: 600; }
+    .row .meta .d-mob { display: inline; }
+    .year .row { grid-template-columns: 1fr auto auto; grid-template-areas: none; gap: 12px; }
+    .year .row .c-hide { display: none; }
+    .year .row.head { display: grid; }
+  }
+  .d-mob { display: none; }
+  .lock { max-width: 380px; margin: 12vh auto 0; padding: 28px 24px; display: grid; gap: 10px; }
+  .lock .brand { margin-bottom: 14px; }
+  .lock input { font: 16px var(--font); padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); width: 100%; letter-spacing: .04em; }
+  .lock input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .lock-err { color: var(--out); font-size: 13px; min-height: 18px; }
+  .btn { font: 600 15px var(--font); padding: 12px; border-radius: 10px; border: 0; background: var(--text); color: var(--bg); cursor: pointer; min-height: 44px; }
+  .btn:disabled { opacity: .6; }
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script>
+let DADES = /*__DADES__*/null;
+
+const eur = new Intl.NumberFormat("ca-ES", { style: "currency", currency: "EUR", minimumFractionDigits: 2 });
+const fmt = v => eur.format(v || 0);
+const MESOS = ["gen.", "febr.", "març", "abr.", "maig", "juny", "jul.", "ag.", "set.", "oct.", "nov.", "des."];
+const dataCurta = iso => { if (!iso) return "—"; const [a, m, d] = iso.split("-"); return `${+d} ${MESOS[+m - 1]}`; };
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function resum(t) {
+  const r = { ing: { base: 0, iva: 0, n: 0 }, des: { base: 0, iva: 0, n: 0 }, revisar: 0 };
+  for (const f of t.factures) {
+    const k = f.tipus === "ingres" ? r.ing : r.des;
+    k.base += f.base || 0; k.iva += f.iva || 0; k.n++;
+    if (f.revisar) r.revisar++;
+  }
+  r.resultat = r.ing.iva - r.des.iva;
+  return r;
+}
+
+// Termini model 303: 1T→20 abr, 2T→20 jul, 3T→20 oct, 4T→30 gen (any següent)
+function termini(t) {
+  const d = t.trimestre === 4 ? new Date(t.any + 1, 0, 30) : new Date(t.any, [3, 6, 9][t.trimestre - 1], 20);
+  const avui = new Date(); avui.setHours(0, 0, 0, 0);
+  const dies = Math.round((d - avui) / 864e5);
+  return { text: d.toLocaleDateString("ca-ES", { day: "numeric", month: "long", year: "numeric" }), dies };
+}
+
+let trimestres = [], sel;
+function init(d) {
+  DADES = d; trimestres = d?.trimestres || [];
+  const ara = new Date(), id = `${ara.getFullYear()}-T${Math.floor(ara.getMonth() / 3) + 1}`;
+  if (!trimestres.some(t => t.id === sel)) sel = trimestres.find(t => t.id === id)?.id || trimestres.at(-1)?.id;
+  render();
+}
+let pestanya = "tot";
+
+function render() {
+  const app = document.getElementById("app");
+  const gen = DADES ? new Date(DADES.generat) : null;
+  const t = trimestres.find(x => x.id === sel);
+  let h = `
+  <header>
+    <div class="brand"><small>${esc(DADES?.titular || "")}</small><h1>Control d'IVA</h1></div>
+    <div class="updated">${gen ? "Actualitzat " + gen.toLocaleDateString("ca-ES", { day: "numeric", month: "short" }) + " · " + gen.toLocaleTimeString("ca-ES", { hour: "2-digit", minute: "2-digit" }) : ""}</div>
+  </header>
+  <nav class="chips">${trimestres.map(x => `<button class="chip ${x.id === sel ? "on" : ""}" data-t="${x.id}">${x.trimestre}T ${x.any}</button>`).join("")}</nav>`;
+
+  if (!t) { app.innerHTML = h + `<div class="card empty">Encara no hi ha cap carpeta de trimestre.</div>`; return bind(); }
+
+  const r = resum(t), tm = termini(t);
+  const max = Math.max(r.ing.iva, r.des.iva, 1);
+  const estat = r.resultat > 0.005 ? ["s-pay", "A ingressar a Hisenda"] : r.resultat < -0.005 ? ["s-comp", "A compensar / a favor teu"] : ["s-zero", "Equilibrat"];
+  const hint = r.resultat > 0.005
+    ? `Per equilibrar-lo et falten <b>${fmt(r.resultat / 0.21)}</b> de despeses deduïbles (base) amb IVA del 21 %.`
+    : r.resultat < -0.005
+      ? `Tens <b>${fmt(-r.resultat)}</b> d'IVA a favor: pots facturar fins a <b>${fmt(-r.resultat / 0.21)}</b> més de base (21 %) sense pagar IVA aquest trimestre.`
+      : `Repercutit i suportat estan igualats.`;
+
+  h += `
+  <section class="card hero">
+    <div>
+      <div class="label">Resultat IVA · ${t.trimestre}T ${t.any}</div>
+      <div class="big num">${fmt(Math.abs(r.resultat))}</div>
+      <span class="status ${estat[0]}">${estat[1]}</span>
+      <p class="hint">${hint}</p>
+    </div>
+    <div class="balance">
+      <div class="bar-row"><div class="top"><span>IVA repercutit · ingressos</span><span class="num">${fmt(r.ing.iva)}</span></div>
+        <div class="track"><div class="fill" style="width:${r.ing.iva / max * 100}%;background:var(--in)"></div></div></div>
+      <div class="bar-row"><div class="top"><span>IVA suportat · despeses</span><span class="num">${fmt(r.des.iva)}</span></div>
+        <div class="track"><div class="fill" style="width:${r.des.iva / max * 100}%;background:var(--out)"></div></div></div>
+      <div class="deadline"><span>Model 303 · termini</span><span>${tm.text}${tm.dies >= 0 ? ` · ${tm.dies} dies` : " · tancat"}</span></div>
+    </div>
+  </section>`;
+
+  const avisos = [...t.avisos];
+  if (r.revisar) avisos.unshift(`${r.revisar} factura${r.revisar > 1 ? "es" : ""} amb imports no verificats automàticament — revisa-les.`);
+  h += avisos.map(a => `<div class="alert">${esc(a)}</div>`).join("");
+
+  h += `
+  <section class="grid3">
+    <div class="card stat"><div class="label">Ingressos</div><div class="v num">${fmt(r.ing.base)}</div><div class="s">base · ${r.ing.n} factures</div></div>
+    <div class="card stat"><div class="label">Despeses</div><div class="v num">${fmt(r.des.base)}</div><div class="s">base · ${r.des.n} factures</div></div>
+    <div class="card stat"><div class="label">Rendiment net</div><div class="v num">${fmt(r.ing.base - r.des.base)}</div><div class="s">ingressos − despeses (sense IVA)</div></div>
+  </section>`;
+
+  const llista = t.factures.filter(f => pestanya === "tot" || f.tipus === pestanya);
+  h += `
+  <div class="section-head"><h2>Factures</h2>
+    <div class="tabs">${[["tot", "Totes"], ["ingres", "Ingressos"], ["despesa", "Despeses"]].map(([k, v]) => `<button class="tab ${pestanya === k ? "on" : ""}" data-p="${k}">${v}</button>`).join("")}</div>
+  </div>
+  <section class="card list">
+    <div class="row head"><span>Data</span><span>Concepte</span><span class="r">Base</span><span class="r">IVA</span><span class="r">Total</span></div>
+    ${llista.length ? llista.map(f => `
+    <div class="row" title="${esc(f.ruta)}">
+      <span class="c-date date">${dataCurta(f.data)}</span>
+      <span class="c-who" style="min-width:0">
+        <div class="who"><span class="dot" style="background:var(${f.tipus === "ingres" ? "--in" : "--out"})"></span>${esc(f.contrapart || f.fitxer)}${f.revisar ? '<span class="flag">REVISAR</span>' : ""}</div>
+        <div class="meta"><span class="d-mob">${dataCurta(f.data)} · </span>${f.tipus === "ingres" ? "Ingrés" : "Despesa"}${f.numero ? " · núm. " + esc(f.numero) : ""}${f.nota ? " · " + esc(f.nota) : ""}</div>
+      </span>
+      <span class="c-base r num">${fmt(f.base)}</span>
+      <span class="c-iva r num"><span class="d-mob">IVA </span>${f.tipus === "ingres" ? "+" : "−"}${fmt(f.iva)}${f.tipusIva != null ? ` <span style="color:var(--faint)">${f.tipusIva}%</span>` : ""}</span>
+      <span class="c-total r num">${fmt(f.total)}</span>
+    </div>`).join("") : `<div class="empty">Cap factura en aquesta categoria.</div>`}
+  </section>`;
+
+  const delAny = trimestres.filter(x => x.any === t.any);
+  if (delAny.length) {
+    let tr = 0, ts = 0;
+    h += `<div class="section-head"><h2>Any ${t.any}</h2></div>
+    <section class="card list year">
+      <div class="row head"><span>Trimestre</span><span class="r c-hide">Repercutit</span><span class="r c-hide">Suportat</span><span class="r">Resultat</span></div>
+      ${[1, 2, 3, 4].map(q => {
+        const x = delAny.find(y => y.trimestre === q);
+        if (!x) return `<div class="row"><span style="color:var(--faint)">${q}T ${t.any}</span><span class="r c-hide" style="color:var(--faint)">—</span><span class="r c-hide" style="color:var(--faint)">—</span><span class="r" style="color:var(--faint)">—</span></div>`;
+        const rx = resum(x); tr += rx.ing.iva; ts += rx.des.iva;
+        return `<div class="row ${x.id === sel ? "cur" : ""}"><span>${q}T ${t.any}</span><span class="r num c-hide">${fmt(rx.ing.iva)}</span><span class="r num c-hide">${fmt(rx.des.iva)}</span><span class="r num" style="font-weight:600;color:var(${rx.resultat > 0 ? "--out" : "--in"})">${rx.resultat > 0 ? "+" : ""}${fmt(rx.resultat)}</span></div>`;
+      }).join("")}
+      <div class="row totals"><span>Total any</span><span class="r num c-hide">${fmt(tr)}</span><span class="r num c-hide">${fmt(ts)}</span><span class="r num">${fmt(tr - ts)}</span></div>
+    </section>`;
+  }
+
+  h += `<footer>Resultat = IVA repercutit (ingressos) − IVA suportat (despeses).<br>Positiu: a pagar · Negatiu: a compensar en trimestres següents.</footer>`;
+  app.innerHTML = h;
+  bind();
+}
+
+function bind() {
+  document.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { sel = b.dataset.t; render(); });
+  document.querySelectorAll("[data-p]").forEach(b => b.onclick = () => { pestanya = b.dataset.p; render(); });
+}
+/* ---- Versió web: dades xifrades (AES-256-CBC, PBKDF2-SHA256, format openssl) ---- */
+const CLAU_LS = "control-iva-codi";
+async function desxifra(buf, codi) {
+  const b = new Uint8Array(buf);
+  if (new TextDecoder().decode(b.slice(0, 8)) !== "Salted__") throw new Error("format");
+  const salt = b.slice(8, 16), dades = b.slice(16);
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(codi), "PBKDF2", false, ["deriveBits"]);
+  const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", salt, iterations: ITERACIONS, hash: "SHA-256" }, base, 384));
+  const clau = await crypto.subtle.importKey("raw", bits.slice(0, 32), "AES-CBC", false, ["decrypt"]);
+  const pla = await crypto.subtle.decrypt({ name: "AES-CBC", iv: bits.slice(32, 48) }, clau, dades);
+  return JSON.parse(new TextDecoder().decode(pla));
+}
+const ITERACIONS = 200000;
+let xifrat = null;
+async function obre(codi, desa) {
+  if (!xifrat) xifrat = await (await fetch("dades.enc?v=" + Date.now(), { cache: "no-store" })).arrayBuffer();
+  const d = await desxifra(xifrat, codi);
+  if (desa) try { localStorage.setItem(CLAU_LS, codi); } catch (e) {}
+  init(d);
+}
+function pantallaBloqueig(error) {
+  document.getElementById("app").innerHTML = `
+  <form class="lock card" id="lock">
+    <div class="brand"><small>Accés privat</small><h1>Control d'IVA</h1></div>
+    <label for="codi" class="label">Codi d'accés</label>
+    <input id="codi" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="xxxx-xxxx-xxxx" required>
+    <p class="lock-err">${error || ""}</p>
+    <button class="btn" type="submit">Entrar</button>
+    <p class="hint">Només cal posar-lo una vegada en aquest dispositiu.</p>
+  </form>`;
+  const f = document.getElementById("lock");
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const btn = f.querySelector("button"); btn.textContent = "Obrint…"; btn.disabled = true;
+    try { await obre(document.getElementById("codi").value.trim(), true); }
+    catch (err) { pantallaBloqueig(navigator.onLine === false && !xifrat ? "Sense connexió." : "Codi incorrecte."); }
+  };
+  document.getElementById("codi").focus();
+}
+async function arrencaWeb() {
+  let codi = null;
+  try { codi = localStorage.getItem(CLAU_LS); } catch (e) {}
+  if (!codi) return pantallaBloqueig();
+  try { await obre(codi, false); } catch (e) { try { localStorage.removeItem(CLAU_LS); } catch (_) {} pantallaBloqueig(); }
+}
+const WEB = !DADES;
+if (WEB) arrencaWeb(); else init(DADES);
+if (WEB && "serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+document.addEventListener("visibilitychange", () => {
+  if (WEB && document.visibilityState === "visible" && !document.querySelector("#lock")) {
+    xifrat = null; arrencaWeb();
+  }
+});
+</script>
+</body>
+</html>
